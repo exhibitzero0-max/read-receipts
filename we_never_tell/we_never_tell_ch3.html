@@ -1103,6 +1103,11 @@ body.livecall #call:not(.on) ~ #sfxc{opacity:0!important;visibility:hidden!impor
 #phone:has(#call.on) #choices{display:none!important}
 #phone:has(#call.on) #comp.choosing{pointer-events:none}
 #phone:has(#call.on) #psheet{display:none!important}
+
+/* Jump chip sits just below the chat header (original 118px). It is a sibling of #chat, not a child. */
+#jump{z-index:90;top:calc(118px + var(--sa,0px));}
+/* #chat must never become a scroll container — scrollIntoView on leftover waits was hiding the header. */
+#chat{overflow:hidden!important;overflow:clip!important;}
 </style></head><body>
 <div id="phone">
  <div id="sb"><span id="sbt">21:02</span><span class="sbi"><svg width="18" height="12" viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5" width="3" height="7" rx="1"/><rect x="10" y="2" width="3" height="10" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg><svg width="26" height="12" viewBox="0 0 26 12"><rect x=".5" y=".5" width="22" height="11" rx="3" fill="none" stroke="currentColor" opacity=".5"/><rect x="2" y="2" width="15" height="8" rx="2"/><rect x="23.5" y="4" width="2" height="4" rx="1" opacity=".5"/></svg></span></div>
@@ -2327,15 +2332,15 @@ function strideApp() {
 }
 /* ---------------------------------------------------------------- the story never waits on something you can't see (COMPLAINTS 103)
    If the only thing the story is waiting for is scrolled out of view, a chip appears that brings it into view. */
-function waitLabel(el) { if (el.closest('.card')) { const k = el.closest('.card').querySelector('.k2'); return k ? 'Open ' + k.textContent : 'Open the link'; } if (el.closest('.media')) return 'Open the photo'; return 'Tap to continue'; }
+function waitLabel(el) { if (el.closest('.vnplay') || el.classList.contains('vnplay')) return 'Listen to the voice note'; if (el.closest('.card')) { const k = el.closest('.card').querySelector('.k2'); return k ? 'Open ' + k.textContent : 'Open the link'; } if (el.closest('.media')) return 'Open the photo'; return 'Tap to continue'; }
 setInterval(() => {
   const chip = $('#jump'); const sc = $('.screen.on'); let target = null;
   const blocked = S.callVisible || $('#viewer').classList.contains('on') || $('#panel').classList.contains('on') || $('#intro').classList.contains('on') || S.pendingText && S.where === 'chat' && S.pendingText.tid === S.open;
   if (sc && !blocked && !S.busy && !S.speaking) {
-    const box = sc.querySelector('.msgs, .scroll, #galg'); const ws = $$('[data-wait="1"]', sc).filter(e => e.offsetParent);
-    if (box && ws.length) { const r = box.getBoundingClientRect(); const vis = ws.some(e => { const q = e.getBoundingClientRect(); return q.bottom > r.top + 20 && q.top < r.bottom - 20; }); const other = $$('[data-wait="1"]').some(e => e.offsetParent && !box.contains(e) && !e.closest('#jump')); if (!vis && !other) target = ws[ws.length - 1]; }
+    const box = sc.querySelector('.msgs, .scroll, #galg'); const ws = (box ? $$('[data-wait="1"]', box) : []).filter(e => e.offsetParent && !e.closest('#jump') && !(e.closest('#psheet') && !e.closest('#psheet').classList.contains('on')));
+    if (box && ws.length) { const r = box.getBoundingClientRect(); const vis = ws.some(e => { const q = e.getBoundingClientRect(); return q.bottom > r.top + 20 && q.top < r.bottom - 20; }); const other = $$('[data-wait="1"]').some(e => { if ((box && box.contains(e)) || e.closest('#jump') || (e.closest('#psheet') && !e.closest('#psheet').classList.contains('on'))) return false; if (e.classList.contains('app') || e.classList.contains('nb-back')) return true; if (e.dataset.thread || e.closest('#tlist')) { const tid = e.dataset.thread || (e.closest('[data-thread]') || {}).dataset.thread; if (tid && tid !== S.open) return true; } if (!e.offsetParent) return false; const q = e.getBoundingClientRect(); if (q.width < 2 || q.height < 2 || q.top >= innerHeight - 8 || q.bottom <= 8 || q.left >= innerWidth - 8 || q.right <= 8) return false; const hit = document.elementFromPoint(q.left + q.width / 2, q.top + Math.min(q.height / 2, 40)); return !!hit && (hit === e || e.contains(hit)); }); if (!vis && !other) target = ws[ws.length - 1]; }
   }
-  if (target) { if (!chip.classList.contains('on')) { chip.dataset.since = performance.now(); } chip.classList.add('on'); chip.dataset.wait = '1'; const up = target.getBoundingClientRect().top < 200; chip.innerHTML = `<span>${up ? '↑' : '↓'}</span> ${esc(waitLabel(target))}`; chip.onclick = () => { SFX.tap(); S.stick = false; window.__jumpT = performance.now(); target.scrollIntoView({ block: 'center', behavior: 'smooth' }); chip.classList.remove('on'); delete chip.dataset.wait; target.classList.add('pulse-btn'); setTimeout(() => target.classList.remove('pulse-btn'), 2400); }; }
+  if (target) { if (!chip.classList.contains('on')) { chip.dataset.since = performance.now(); } chip.classList.add('on'); chip.dataset.wait = '1'; const up = target.getBoundingClientRect().top < 200; chip.innerHTML = `<span>${up ? '↑' : '↓'}</span> ${esc(waitLabel(target))}`; chip.onclick = () => { SFX.tap(); S.stick = false; window.__jumpT = performance.now(); const boxEl = target.closest('.msgs, .scroll, #galg'); if (boxEl && boxEl.contains(target)) { const q = target.getBoundingClientRect(), r = boxEl.getBoundingClientRect(); boxEl.scrollTo({ top: boxEl.scrollTop + (q.top + q.height / 2) - (r.top + r.height / 2), behavior: 'smooth' }); } const ch = document.getElementById('chat'); if (ch) ch.scrollTop = 0; chip.classList.remove('on'); delete chip.dataset.wait; target.classList.add('pulse-btn'); setTimeout(() => target.classList.remove('pulse-btn'), 2400); }; }
   else { chip.classList.remove('on'); delete chip.dataset.wait; }
 }, 700);
 document.addEventListener('touchstart', () => {}, { passive: true });
@@ -2630,7 +2635,7 @@ function clearN(key) {
 { const _o = openThread; window.openThread = openThread = function (id) { clearN('t:' + id); return _o.apply(this, arguments); }; }
 { const _a = openApp; window.openApp = openApp = function (k) { clearN('a:' + k); return _a.apply(this, arguments); }; }
 function renderNC() {
-  const L = $('#ncList'); L.innerHTML = ''; $('#nct').textContent = fmtClock(S.time); $('#ncd').textContent = 'Thursday, November 26';
+  const L = $('#ncList'); L.innerHTML = ''; $('#nct').textContent = fmtClock(S.time); $('#ncd').textContent = 'Friday, 20 September';
   if (!S.nhist.length) { L.innerHTML = '<div class="nc-empty">No Older Notifications</div>'; return; }
   S.nhist.forEach(h => { const n = H('div', 'nt'); const ic = H('div', 'nic'); const p = PEOPLE[h.who]; if (p && p.av && IMG[p.av]) ic.innerHTML = `<img src="${IMG[p.av]}">`; else { ic.style.background = (p && p.c) || '#444'; ic.textContent = (p && (p.ini || p.n[0])) || '•'; } n.appendChild(ic); n.appendChild(H('div', 'nb_', `<div class="nh"><span><b>${esc(h.title)}</b></span><span>${fmtClock(h.at)}</span></div><div class="nm">${esc(h.text)}</div>`)); n.onclick = () => { closeOverlays(); if (S.where === 'lock') unlock(() => h.onTap && h.onTap()); else h.onTap && h.onTap(); }; L.appendChild(n); });
 }
@@ -3277,6 +3282,22 @@ const W = { LIV_WARNED: null, ZOE_CLIP: false, OUTSIDE_COPY: false, FULL_FILE_SH
   fav: null, keysB: false, stopEarly: false, stillSent: false, cardLoc: null, visitMode: null, collectorCalled: false, leftOffList: false, halePlan: null, flatAddr: false };
 function wSave(extra) { saveLocal(Object.assign({ W: Object.assign({}, W) }, extra || {})); }
 function wLoad() { const s = loadLocal(); if (s && s.W) Object.assign(W, s.W); return s; }
+/* If localStorage holds a JSON string (double-encoded) instead of an object, Object.assign would
+   silently write the old string back and drop new flags. Always merge into a plain object. */
+saveLocal = function (obj) {
+  let prev = {};
+  try { prev = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}'); } catch (e) { prev = {}; }
+  if (typeof prev === 'string') { try { prev = JSON.parse(prev); } catch (e) { prev = {}; } }
+  if (!prev || typeof prev !== 'object' || Array.isArray(prev)) prev = {};
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(Object.assign({}, prev, obj))); } catch (e) {}
+};
+loadLocal = function () {
+  try {
+    let s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
+    if (typeof s === 'string') { try { s = JSON.parse(s); } catch (e) { return null; } }
+    return s && typeof s === 'object' && !Array.isArray(s) ? s : null;
+  } catch (e) { return null; }
+};
 /* ---------------- objectives: the story goal for a step no message prompts. Hidden while he is doing it. Never a UI instruction. */
 S.goal = null;
 function goal(t, doing, need) { S.goal = t ? { t, doing: doing || (() => false), t0: performance.now() } : null; NEED = t ? [].concat(need || []) : []; TL('goal', t || '-'); }
@@ -3284,6 +3305,7 @@ function goal(t, doing, need) { S.goal = t ? { t, doing: doing || (() => false),
 let NEED = []; const WAITN = new Set(); let WNT_WT = null;
 function markNeeds() {
   $$('[data-wn]').forEach(e => { delete e.dataset.wait; delete e.dataset.wn; });
+  $$('#psheet:not(.on) [data-wait], #psheet:not(.on) .want').forEach(e => { delete e.dataset.wait; e.classList.remove('want'); });
   const mark = e => { if (e && !e.dataset.wait) { e.dataset.wait = '1'; e.dataset.wn = '1'; } };
   let navTid = null;
   const markImg = K => { if (!IMG[K]) return; const ims = $$('img').filter(i => i.src === IMG[K] && !i.closest('#viewer') && !i.closest('.cmp')); ims.forEach(i => mark(i.closest('.b, button, figure') || i.parentElement));
@@ -3292,7 +3314,11 @@ function markNeeds() {
     if ((m = n.match(/^zoom:(\w+):(\w+)$/))) { if (S.viewerOpen === m[1]) { const z = $('#viewer .zw'); if (z && z.classList.contains('z')) mark($('#viewer .zback')); else mark($(`#viewer .zh[data-h="${m[2]}"]`)); } else if (!S.viewerOpen) markImg(m[1]); }
     else if ((m = n.match(/^view:(\w+)$/))) { if (S.viewerOpen !== m[1] && !S.viewerOpen) markImg(m[1]); } }
   for (const sp of NEED) {
-    if (sp.app && S.where !== sp.app && !(S.where === 'app' && typeof APPK !== 'undefined' && APPK === sp.app)) $$(`.app[data-app=${sp.app}]`).forEach(mark);
+    if (sp.app && S.where !== sp.app && !(S.where === 'app' && typeof APPK !== 'undefined' && APPK === sp.app)) {
+      $$(`.app[data-app=${sp.app}]`).forEach(mark);
+      const back = document.querySelector('#chh .nb-back, .screen.on .nb-back');
+      if (back) mark(back);
+    }
     if (sp.img && S.viewerOpen !== sp.img && !S.viewerOpen) markImg(sp.img);
     if (sp.sel) $$(sp.sel).forEach(mark);
     if (sp.fn) { try { (sp.fn() || []).forEach(mark); } catch (e) {} }
@@ -3301,7 +3327,8 @@ function markNeeds() {
   else if (!navTid && WNT_WT && S.waitThread === WNT_WT) { S.waitThread = WNT_WT = null; }
 }
 setInterval(() => { try { markNeeds(); } catch (e) {} }, 300);
-{ const _o = objNow; objNow = function () { const r = _o(); if (r) return r; const g = S.goal; if (!g || S.callVisible || S.where === 'call') return null; let busy = false; try { busy = !!g.doing(); } catch (e) {} return busy ? null : { t: g.t, late: 1 }; }; }
+{ const ch = document.getElementById('chat'); if (ch && !ch.dataset.scrollLock) { ch.dataset.scrollLock = '1'; ch.addEventListener('scroll', () => { if (ch.scrollTop) ch.scrollTop = 0; }); } }
+{ const _o = objNow; objNow = function () { const r = _o(); if (r) return r; const g = S.goal; if (!g || S.callVisible || S.where === 'call') return null; let busy = false; try { busy = !!g.doing(); } catch (e) {} return busy ? null : { t: g.t, late: 0 }; }; }
 /* ---------------- evidence viewer: obvious hotspots on a photo; tap one to look closer, tap again (or Back) for the whole photo */
 const ZOOM = {};   /* img -> [{k, l, at:[x,y] (0-1), z: scale, off (optional gate fn)}] */
 const SEEN = new Set();
@@ -3389,7 +3416,7 @@ function rollItems() {
   extras.forEach(k => { if (IMG[k] && !out.some(x => x.k === k)) out.push({ k, cap: '' }); });
   return out;
 }
-function psClose() { const el = $('#psheet'); if (el) el.classList.remove('on'); }
+function psClose() { const el = $('#psheet'); if (el) { el.classList.remove('on'); $$('[data-wait], .want', el).forEach(e => { delete e.dataset.wait; e.classList.remove('want'); }); } }
 function psOpen() {
   const el = $('#psheet'); if (!el) return;
   const want = S.attachWant;
@@ -3443,7 +3470,6 @@ document.addEventListener('click', e => {
 document.addEventListener('click', e => { if (e.target && e.target.id === 'psX') psClose(); });
 
 Object.assign(window, { lookUp, lookUpChip, toPhone, phoneBack, walk, addSaveBtn, hideSaveBtn, psOpen, psClose, onAttb, onSendPhoto, attachComp, setPreview, savedPhoto });
-
 
 'use strict';
 /* ============ We Never Tell · Alex's phone apps (same Nova/Countdown UI, his content) ============ */
@@ -3633,6 +3659,65 @@ regVN('a_sunday', 'O', 'Jill was getting her boots on. She wanted to go down the
 regVN('a_mum', 'M', 'You don\u2019t have to come if you\u2019re tired. Liv said you\u2019d been up all night. Just let me know next time, love. I\u2019ve done too much again.');
 regVN('a_peas', 'O', '[Alex laughing about the second bowl of peas. Dan banging a fork against his plate.]', 6);
 regVN('a_liv8', 'Q', 'Alex, find the message you sent me after you went out with Jill. Listen to yourself before you decide what you\u2019re doing with that card.', 8);
+
+/* ---- leftover Countdown apps a player can actually open: fix camera, shelf, expenses, Pics search/activity ---- */
+camFrame = function () { return (S.cam && S.cam.front) ? (IMG.av_alex ? 'av_alex' : 'intro_wnt') : (IMG.p_roof ? 'p_roof' : 'w_wnt'); };
+window.camFrame = camFrame;
+
+shelfApp = function (sub) {
+  const v = appScreen('shelf', 'Apps');
+  v.appendChild(H('div', 'shero', '<small>YOUR APPS</small><b>On this phone</b>'));
+  const list = [['Music', 'Your songs, offline', 'hum'], ['Fitness', 'Steps and walks', 'stride'], ['Weather', 'Forecasts', 'wx'], ['Expenses', 'Split costs', 'kitty'], ['Calculator', 'Quick sums', 'calc']];
+  v.appendChild(grp(...list.map(([n, d, k]) => row(`${iconHTML(k).replace('<i ', '<i class="sic" ')}<span><b>${n}</b><small>${d}</small></span>`, '<span class="get">OPEN</span>', () => openApp(k)))));
+};
+
+kittyApp = function () {
+  const v = appScreen('kitty', 'Expenses');
+  v.appendChild(H('div', 'kbal', '<small>with Aoife</small><b>You\u2019re all square</b><p>Last split: batteries, 3 Sep</p>'));
+  v.appendChild(hd('Activity'));
+  v.appendChild(grp(
+    row('<b>Aoife paid</b><small>Batteries \u00b7 3 Sep</small>', '\u00a312.00'),
+    row('<b>You paid</b><small>Parking \u00b7 12 Aug</small>', '\u00a34.50')
+  ));
+};
+
+{ const _pics = picsApp;
+  picsApp = function (tab = 'feed', who) {
+    if (tab === 'search') {
+      const tabs = [['Home', () => picsApp('feed'), false], ['Search', () => picsApp('search'), true], ['Activity', () => picsApp('act'), false], ['Profile', () => picsApp('me'), false]];
+      const v = appScreen('pics', '', { tabs, cls: 'picsv pv-search' });
+      if (typeof picsTabs === 'function') picsTabs('search');
+      const sb = H('label', 'psearch', (typeof PIC_I !== 'undefined' ? PIC_I.search : '') + '<input placeholder="Search" aria-label="Search Pics">'); v.appendChild(sb);
+      const g = H('div', 'pexp');
+      const imgs = ['p_roof', 'p_event', 'p_decal', 'p_seaside', 'p_reader', 'w_wnt', 'p_menu', 'p_pub'].filter(k => IMG[k]);
+      imgs.forEach((im, i) => { const d = H('button', i % 5 === 2 ? 'tall' : '', `<img src="${IMG[im]}" alt="">`); d.onclick = () => viewMedia({ img: im, cap: '' }); g.appendChild(d); });
+      v.appendChild(g);
+      return;
+    }
+    if (tab === 'act') {
+      const tabs = [['Home', () => picsApp('feed'), false], ['Search', () => picsApp('search'), false], ['Activity', () => picsApp('act'), true], ['Profile', () => picsApp('me'), false]];
+      const v = appScreen('pics', 'Notifications', { tabs, cls: 'picsv pv-act' });
+      if (typeof picsTabs === 'function') picsTabs('act');
+      const row_ = (k, t, w, img) => {
+        const d = H('button', 'parow');
+        if (typeof picsAv === 'function') d.appendChild(picsAv(k, 44));
+        const h = (PICS.users[k] && PICS.users[k].h) || (PEOPLE[k] && PEOPLE[k].n) || k;
+        d.appendChild(H('span', 'pat', `<b>${esc(h)}</b> ${esc(t)} <small>${w}</small>`));
+        if (img && IMG[img]) d.appendChild(H('img', 'pathumb')).src = IMG[img];
+        d.onclick = () => picsApp('prof', k);
+        v.appendChild(d);
+      };
+      v.appendChild(H('div', 'pash', 'Today'));
+      row_('liv', 'liked your photo.', '5h', 'p_roof');
+      row_('aoife', 'commented: framing this', '1d', 'p_roof');
+      v.appendChild(H('div', 'pash', 'This week'));
+      row_('aoife', 'liked your comment.', '6d', 'p_event');
+      return;
+    }
+    return _pics(tab, who);
+  };
+  window.picsApp = picsApp;
+}
 
 'use strict';
 /* ============ We Never Tell · chapter-to-chapter carry, video portraits, compare viewer, account sheet ============ */
