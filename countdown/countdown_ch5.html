@@ -1153,8 +1153,14 @@ body.callmin #vosub.cl{opacity:0!important;visibility:hidden!important}
 #phone:has(#scene.on #sv .sphb):not(:has(#call.on)) #vosub{bottom:calc(84px + var(--sb,0px))!important}
 /* t1052: "Tap to continue" was white-on-cream (invisible) over light ending frames; give it its own dark pill */
 .tapon{left:50%!important;right:auto!important;transform:translateX(-50%);padding:7px 14px;border-radius:16px;background:rgba(18,18,22,.66);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);color:#fff!important;white-space:nowrap}
-/* t1052: on screens with a nav header the "Look up" chip floats just under the header instead of over the contact name */
-#phone:has(#chat.on) #roomchip,#phone:has(#threads.on) #roomchip,#phone:has(#app.on) #roomchip,#phone:has(#cd.on) #roomchip,#phone:has(#web.on) #roomchip,#phone:has(#gal.on) #roomchip{top:calc(112px + var(--sa))}
+/* t1053: Look up chip sits in a reserved strip under the header so it never covers a date label or the top of a thread */
+#phone:has(#chat.on) #roomchip{top:calc(50px + 56px + 6px + var(--sa))}
+#phone:has(#threads.on) #roomchip,#phone:has(#app.on) #roomchip,#phone:has(#cd.on) #roomchip,#phone:has(#web.on) #roomchip,#phone:has(#gal.on) #roomchip,#phone:has(#home.on) #roomchip{top:calc(50px + 52px + 6px + var(--sa))}
+#phone:has(#chat.on):has(#roomchip.on) #chat{overflow:hidden}
+#phone:has(#chat.on):has(#roomchip.on) .msgwrap{overflow:hidden;min-height:0}
+#phone:has(#chat.on):has(#roomchip.on) #chh{margin-bottom:56px}
+#phone:has(#threads.on):has(#roomchip.on) #threads .nb,#phone:has(#app.on):has(#roomchip.on) #app .nb,#phone:has(#cd.on):has(#roomchip.on) #cd .nb,#phone:has(#web.on):has(#roomchip.on) #web .nb,#phone:has(#gal.on):has(#roomchip.on) #gal .nb{margin-bottom:56px}
+#phone:has(#home.on):has(#roomchip.on) #home .sbpad{margin-bottom:56px}
 </style></head><body>
 <div id="phone">
  <div id="sb"><span id="sbt">21:02</span><span class="sbi"><svg width="18" height="12" viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5" width="3" height="7" rx="1"/><rect x="10" y="2" width="3" height="10" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg><svg width="26" height="12" viewBox="0 0 26 12"><rect x=".5" y=".5" width="22" height="11" rx="3" fill="none" stroke="currentColor" opacity=".5"/><rect x="2" y="2" width="15" height="8" rx="2"/><rect x="23.5" y="4" width="2" height="4" rx="1" opacity=".5"/></svg></span></div>
@@ -3455,8 +3461,8 @@ function objNow() {
 /* ---------- first person: the flat around the phone. A small "Look up" chip appears when something in the room needs him;
    the player chooses when to look up. Nothing moves him there. ---------- */
 function roomChip(on) { let c = $('#roomchip'); if (!c) { c = H('button', '', '<i></i><span>Look up</span>'); c.id = 'roomchip'; c.onclick = () => { if (S.swiped) return; SFX.tap(); lookUp(); }; $('#phone').appendChild(c); }
-  S.roomOn = !!on; c.classList.toggle('on', !!on && S.where !== 'scene'); if (on) c.dataset.wait = '1'; else delete c.dataset.wait; }
-setInterval(() => { const c = $('#roomchip'); if (c) c.classList.toggle('on', !!S.roomOn && S.where !== 'scene' && !$('#intro').classList.contains('on')); }, 300);
+  S.roomOn = !!on; c.classList.toggle('on', !!on && S.where !== 'scene'); document.body.classList.toggle('roomchip', !!on && S.where !== 'scene'); if (on) c.dataset.wait = '1'; else delete c.dataset.wait; }
+setInterval(() => { const c = $('#roomchip'); if (c) { const vis = !!S.roomOn && S.where !== 'scene' && !$('#intro').classList.contains('on'); c.classList.toggle('on', vis); document.body.classList.toggle('roomchip', vis); } }, 300);
 function lookUp() { S.roomFrom = { where: S.where, open: S.open }; show('scene'); if (S.roomImg) paintRoom(); S.log.push('lookup'); emit && emit('lookup'); }
 function paintRoom() { const v = $('#sv'); if (!v.querySelector('img.bg') || v.dataset.img !== S.roomImg) { v.innerHTML = `<img class="bg" src="${IMG[S.roomImg]}" alt="">`; v.dataset.img = S.roomImg; } phoneBtn(); }
 function phoneBtn() { const v = $('#sv'); let b = v.querySelector('.sphb'); if (!b) { b = H('button', 'sphb', '<i></i><span>Phone</span>'); b.onclick = () => { SFX.tap(); backToPhone(); }; v.appendChild(b); } return b; }
@@ -3968,7 +3974,7 @@ async function ch5() {
   goal('Look at the room album', () => S.where === 'cd', ['app', 'cd']);
   await need('share'); goalDone();
   await GT('rae', 'anybody want my seat at dinner tomorrow? you booked five and i wasn\u2019t in the game. don\u2019t want anyone worrying what to say in front of me');
-  await wait(5000);
+  await wait(1800);  /* t1053: long-line read gap 5–6 s (was 8.7 s with wait(5000) + typing) */
   await GT('rae', "yeah i'll come. see you tomorrow x");
   await O("can you get me an end seat? don't fancy getting stuck in the middle tomorrow");
   await wait(2500);
