@@ -1143,6 +1143,18 @@ body[data-nav] .screen.on:not(#lock):not(#home),body[data-nav=home] #home.on{ani
 #panel .pc .pb .pkb{display:block!important;text-align:left!important;padding:0 6px}
 #panel .pc .pb .pkb p{margin:0 0 12px!important;font-size:15.5px;line-height:1.42;color:#d8d8e0;width:auto!important;text-align:left!important;flex:none!important}
 #panel .pkb p b{color:#fff}
+/* t1052 (as WNT): a minimized call never draws its subtitles or reply pills over a chat; the green call pill pulses instead */
+body.callmin #vosub.cl{opacity:0!important;visibility:hidden!important}
+/* group chat header: both faces visible (a later rule sized each to the full 40px, so Owen covered Tess) */
+#chh .grpav{position:relative;width:40px!important;height:40px!important;flex:none}
+#chh .grpav .aimg{position:absolute!important;width:27px!important;height:27px!important;border:1.5px solid #000}
+#chh .grpav .aimg:first-child{top:0;left:0}#chh .grpav .aimg:last-child{bottom:0;right:0;top:auto;left:auto}
+/* t1052: in a room scene the spoken subtitle sits fully above the "Phone" button (it overlapped its top edge by ~6px) */
+#phone:has(#scene.on #sv .sphb):not(:has(#call.on)) #vosub{bottom:calc(84px + var(--sb,0px))!important}
+/* t1052: "Tap to continue" was white-on-cream (invisible) over light ending frames; give it its own dark pill */
+.tapon{left:50%!important;right:auto!important;transform:translateX(-50%);padding:7px 14px;border-radius:16px;background:rgba(18,18,22,.66);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);color:#fff!important;white-space:nowrap}
+/* t1052: on screens with a nav header the "Look up" chip floats just under the header instead of over the contact name */
+#phone:has(#chat.on) #roomchip,#phone:has(#threads.on) #roomchip,#phone:has(#app.on) #roomchip,#phone:has(#cd.on) #roomchip,#phone:has(#web.on) #roomchip,#phone:has(#gal.on) #roomchip{top:calc(112px + var(--sa))}
 </style></head><body>
 <div id="phone">
  <div id="sb"><span id="sbt">21:02</span><span class="sbi"><svg width="18" height="12" viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5" width="3" height="7" rx="1"/><rect x="10" y="2" width="3" height="10" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg><svg width="26" height="12" viewBox="0 0 26 12"><rect x=".5" y=".5" width="22" height="11" rx="3" fill="none" stroke="currentColor" opacity=".5"/><rect x="2" y="2" width="15" height="8" rx="2"/><rect x="23.5" y="4" width="2" height="4" rx="1" opacity=".5"/></svg></span></div>
@@ -1347,11 +1359,11 @@ function subChunks(L, txt) {   /* s38: chunks are the STT-timed phrases of this 
 }
 let subRAF = 0;
 function subtitle(id, show, clock) {
-  const el = $('#vosub'); cancelAnimationFrame(subRAF); if (!show) { el.classList.remove('on', 'th'); el.innerHTML = ''; el.dataset.id = ''; return; }
+  const el = $('#vosub'); cancelAnimationFrame(subRAF); if (!show) { el.classList.remove('on', 'th', 'cl'); el.innerHTML = ''; el.dataset.id = ''; pillUI(); return; }
   const L = VO[id]; L.id = id; const txt = SUBFIX[id] || L.t; const ch = subChunks(L, txt); let k = -1;
   el.innerHTML = `<span><em>${SPK[L.s]}</em><b class="subt"></b>${L.ph ? '<i class="phv">voice placeholder</i>' : ''}</span>`; const tx = el.querySelector('.subt');   /* s38 #189: built once; only the words change */
   const put = i => { if (i === k) return; k = i; tx.textContent = ch[i][1]; el.dataset.chunk = String(i); };
-  el.dataset.id = id; put(0); el.classList.toggle('th', !!L.th); el.classList.add('on');
+  el.dataset.id = id; put(0); el.classList.toggle('th', !!L.th); el.classList.toggle('cl', !!(S.call && S.call.state === 'live') && !el.classList.contains('vnc')); el.classList.add('on'); pillUI();
   const t0 = performance.now(); const tick = () => { const ms = clock ? clock() : (performance.now() - t0) * SPEED; if (ms != null) { let i = 0; while (i + 1 < ch.length && ms >= ch[i + 1][0]) i++; put(i); } subRAF = requestAnimationFrame(tick); }; subRAF = requestAnimationFrame(tick);   /* no audio clock yet (or paused): hold the chunk */
 }
 async function untilIdle() { while (S.busy > 0) await wait(60); }
@@ -1408,7 +1420,9 @@ function showCall() { if (!S.call) return; $('#call').classList.add('on'); S.cal
 function pillUI() {
   const p = $('#cpill'); const on = !!S.call && !S.callVisible && S.call.state !== 'ringing';
   p.classList.toggle('on', on); if (on) p.firstChild.textContent = S.callLeft ? (S.call.grid ? 'weekend people · you left · tap to rejoin' : 'Call ended · tap to call ' + S.call.name + ' back') : (S.call.grid ? 'Group call' : S.call.name) + ' · tap to return';
-  const pw = on && (!!S.wantCall || !!S.callLeft); p.classList.toggle('pulse', pw); if (pw) p.dataset.wait = '1'; else delete p.dataset.wait;
+  const cmin = !!S.call && S.call.state === 'live' && !S.callVisible && S.where !== 'scene'; document.body.classList.toggle('callmin', cmin);
+  const vs = $('#vosub'); const attn = cmin && (!!S.pendingSpoken || (vs && vs.classList.contains('on') && vs.classList.contains('cl')));   /* t1052: the call wants him (a reply waiting or someone talking) -> the green pill pulses; nothing renders over the chat */
+  const pw = on && (!!S.wantCall || !!S.callLeft || attn); p.classList.toggle('pulse', pw); if (pw) p.dataset.wait = '1'; else delete p.dataset.wait;
 }
 /* ---------------------------------------------------------------- banner */
 let bannerT = null;
@@ -1576,6 +1590,7 @@ function hintThread(tid, hint) {
 /** SPOKEN CHOICE: shown on the call screen (or the first-person scene while the call is audible) */
 function clchUI() {
   const box = $('#clch'); const pc = S.pendingSpoken; let vis = pc && !$('#viewer').classList.contains('on') && !$('#panel').classList.contains('on');
+  if (pc && S.call && S.call.state === 'live' && S.where !== 'call' && S.where !== 'scene') vis = false;   /* t1052 (as WNT): call reply choices render only on the call screen; minimized -> the call pill pulses */
   { const inP = pc && !(S.call && S.call.state === 'live'); if (inP && S.where !== 'scene') { vis = false; if (!S.roomOn && typeof roomChip === 'function') { S.spkRoom = true; roomChip(true); } } else if (S.spkRoom && (S.where === 'scene' || !pc)) { S.spkRoom = false; if (typeof roomChip === 'function') roomChip(false); } }   /* s48: an in-person answer is given in the room, never floated over a chat; Look up pulses while he is on his phone */
   { const host = (vis && S.where === 'call') ? $('#call') : $('#phone'); if (host && box.parentElement !== host) { const bar = host.id === 'call' && host.querySelector('.cl-bar'); if (bar) host.insertBefore(box, bar); else host.appendChild(box); } }   /* s26: same DOM spot as Nova 87bae88d29 (before the controls) */ /* #147: as Nova 87bae88d29, the call choices live inside #call */
   box.className = 'cl-ch' + (vis ? ' on' : '') + (pc && pc.matter ? ' matter' : '') + (vis && S.where !== 'call' ? ' offcall' : ''); box.innerHTML = ''; pillUI();
@@ -3365,6 +3380,31 @@ function zLoad() { try { Object.assign(Z, JSON.parse(localStorage.getItem(ZKEY) 
   const m = /[#&]z=([^&]+)/.exec(location.hash); if (m) decodeURIComponent(m[1]).split(',').forEach(kv => { const [k, v] = kv.split('.'); if (k) Z[k] = v === 'true' ? true : v === 'false' ? false : v; }); }
 function zSave() { try { localStorage.setItem(ZKEY, JSON.stringify(Z)); } catch (e) {} }
 function zSet(k, v) { Z[k] = v; zSave(); TL('z', k + '=' + v); S.log.push('z:' + k + '=' + v); }
+/* t1052: tonight's real texts carry into the next chapter. The condensed restoreChN() histories only stand in when this
+   device has no saved history from the chapter right before (a fresh link or a skipped chapter). */
+const HKEY = 'countdown.s48.hist';
+function histSave(ch) {
+  try {
+    const th = {}; const order = Object.values(S.threads).sort((a, b) => b.last - a.last).map(t => t.id);
+    for (const t of Object.values(S.threads)) {
+      const live = t.msgs.filter(m => !m.hist && !m.typing).map(m => { const o = JSON.parse(JSON.stringify(m, (k, v) => (typeof v === 'function' || k === 'el') ? undefined : v)); if (o.card) { delete o.card.open; delete o.card.btns; } if (m.vn && VO[m.vn] && VO[m.vn].t) o.vnl = [VO[m.vn].s, VO[m.vn].t]; return o; });
+      th[t.id] = { n: t.name, m: t.members, rk: order.indexOf(t.id), msgs: live, pin: t.pin || null };
+    }
+    localStorage.setItem(HKEY, JSON.stringify({ ch, th }));
+  } catch (e) {}
+}
+function histApply(ch) {
+  let h = null; try { h = JSON.parse(localStorage.getItem(HKEY) || 'null'); } catch (e) {}
+  if (!h || h.ch !== ch - 1 || !h.th) return false;
+  const now = performance.now();
+  for (const [id, d] of Object.entries(h.th)) {
+    if (!d.msgs || !d.msgs.length) continue;
+    const t = S.threads[id] || thread(id, d.n, d.m);
+    t.msgs = t.msgs.filter(m => m.hist).concat(d.msgs.map(m => { if (m.vnl) { V(m.vnl[0], m.vnl[1], { id: m.vn }); S.vnDone = S.vnDone || {}; S.vnDone[m.vn] = true; } const o = Object.assign({}, m); delete o.vnl; return o; }));
+    t.unread = 0; t.last = now - 1000 - (d.rk >= 0 ? d.rk : 50) * 10; if (d.pin) t.pin = d.pin;
+  }
+  TL('log', 'hist:ch' + (ch - 1)); S.log.push('hist:ch' + (ch - 1)); return true;
+}
 /* ---------- placeholder voice lines ---------- */
 const hashS = s => { let h = 2166136261; for (const c of s) { h ^= c.codePointAt(0); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
 const WPS = 2.55;   /* natural conversational rate for timing the placeholder subtitles */
@@ -3455,13 +3495,13 @@ function intro(ch, sub, run) {
 }
 function endCard(ch, title, next, o = {}) {
   const el = $('#endc'); el.innerHTML = `<h2>${o.ending ? 'Ending' : 'End of Chapter ' + ch}</h2><h1 style="font-size:30px;margin-top:10px">${esc(title)}</h1><p>${esc(next)}</p>` + (o.link ? `<a class="btn-pri" id="nextch" href="${o.link}">${esc(o.linkLab || 'Next chapter')}</a>` : '') + `<a class="btn-pri" id="toStories" href="../index.html">Back to stories</a>`;
-  el.classList.add('on'); S.ended = true; S.log.push('END'); TL('end', title); if (window.music) music('outro');
+  if (!o.ending) histSave(ch); el.classList.add('on'); S.ended = true; S.log.push('END'); TL('end', title); if (window.music) music('outro');
 }
 /* the last frame of each ending sits until the player taps */
 async function holdFrame(img, cap) { if (S.where !== 'scene') await needRoom(img); return new Promise(res => { const v = $('#sv'); v.innerHTML = `<img class="bg" src="${IMG[img]}" alt="">` + (cap ? `<div class="scap">${esc(cap)}</div>` : '') + '<div class="tapon">Tap to continue</div>'; v.dataset.wait = '1'; S.log.push('hold:' + img); const t0 = performance.now(); const h = e => { e.stopPropagation(); e.preventDefault(); if (performance.now() - t0 < 900) return; v.removeEventListener('click', h, true); delete v.dataset.wait; SFX.tap(); res(); }; v.addEventListener('click', h, true); }); }  /* the final frame holds until he taps; early taps are swallowed, never sent through to the room */
 /* narration beat in the room (a still + a line of the script's prose) */
 async function beat2(img, cap, ms = 3200) { await needRoom(img); await look(img, cap); await wait(ms); }
-Object.assign(window, { phoneBack, need, Z, zLoad, zSave, zSet, V, sayT, talk, spokenT, vnT, tx, one, pic, sendPic, react, unsend, goal, goalDone, roomChip, lookUp, needRoom, step, look, ftCall, auCall, hangUp, AT, intro, endCard, holdFrame, beat2, backToPhone });
+Object.assign(window, { histSave, histApply, phoneBack, need, Z, zLoad, zSave, zSet, V, sayT, talk, spokenT, vnT, tx, one, pic, sendPic, react, unsend, goal, goalDone, roomChip, lookUp, needRoom, step, look, ftCall, auCall, hangUp, AT, intro, endCard, holdFrame, beat2, backToPhone });
 
 'use strict';
 /* ============ s48: Max's phone. His people, his history, photos, notes, mail and calendar before tonight (Friday 27 November).
@@ -3892,7 +3932,7 @@ async function ch1() {
   await one('grp', 'yeah');
   await GT('owen', 'how many times have you seen that ad today');
   await GT('tessa', null, { media: 'cd_invite', lab: '' });
-  await GT('tessa', 'Could you do one with wet hair?');
+  await GT('tessa', 'could you do one with wet hair?');
   /* the public listing, then the app */
   goal('Get Countdown', () => (S.where === 'app' && APPK === 'shelf') || S.where === 'cd', ['thread', 'grp', '#msgs .b.appl']);
   await need('install'); goalDone();
